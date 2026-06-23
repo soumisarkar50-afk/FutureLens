@@ -1,0 +1,105 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Stores details, goals, and onboarding selections for a user profile",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "age": { "type": "string" },
+        "country": { "type": "string" },
+        "educationLevel": { "type": "string", "enum": ["School", "College", "Professional"] },
+        "collegeName": { "type": "string" },
+        "currentRole": { "type": "string" },
+        "interests": { "type": "array" },
+        "careerGoals": { "type": "string" },
+        "dreamRole": { "type": "string" },
+        "dreamCompanies": { "type": "array" },
+        "onboarded": { "type": "boolean" },
+        "isAdmin": { "type": "boolean" }
+      },
+      "required": ["uid", "email", "name", "educationLevel", "interests", "careerGoals", "dreamRole", "dreamCompanies", "onboarded"]
+    },
+    "Opportunity": {
+      "title": "Opportunity",
+      "description": "Represents a educational, professional or emergent industry opportunity",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "deadline": { "type": "string" },
+        "eligibility": { "type": "string" },
+        "summary": { "type": "string" },
+        "description": { "type": "string" },
+        "benefits": { "type": "string" },
+        "officialLink": { "type": "string" },
+        "sponsor": { "type": "string" },
+        "tags": { "type": "array" },
+        "educationLevels": { "type": "array" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "title", "category", "deadline", "eligibility", "summary", "description", "benefits", "officialLink", "sponsor", "tags", "educationLevels"]
+    },
+    "SavedOpportunity": {
+      "title": "SavedOpportunity",
+      "description": "Represents an opportunity saved or bookmarked by a user",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "opportunityId": { "type": "string" },
+        "timestamp": { "type": "number" }
+      },
+      "required": ["uid", "opportunityId", "timestamp"]
+    },
+    "AppliedOpportunity": {
+      "title": "AppliedOpportunity",
+      "description": "Represents an application logged or tracked by a user",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "opportunityId": { "type": "string" },
+        "status": { "type": "string", "enum": ["applied", "accepted", "rejected", "interviewing"] },
+        "timestamp": { "type": "number" }
+      },
+      "required": ["uid", "opportunityId", "status", "timestamp"]
+    },
+    "UserActivity": {
+      "title": "UserActivity",
+      "description": "Represents a physical navigation, save, view or ignore activity item inside our telemetry models",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "uid": { "type": "string" },
+        "action": { "type": "string", "enum": ["view", "save", "unsave", "apply", "ignore"] },
+        "opportunityId": { "type": "string" },
+        "timestamp": { "type": "number" }
+      },
+      "required": ["id", "uid", "action", "opportunityId", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Mapping from user IDs to dynamic user profile vectors"
+    },
+    "/opportunities/{oppId}": {
+      "schema": "Opportunity",
+      "description": "Discoverable curated items mapped to high-potential target lists"
+    },
+    "/saved_opportunities/{saveId}": {
+      "schema": "SavedOpportunity",
+      "description": "Links binding user profiles and saved opportunity cards"
+    },
+    "/applications/{appId}": {
+      "schema": "AppliedOpportunity",
+      "description": "Direct progressive pipelines logged by aspiring individuals"
+    },
+    "/activity_logs/{logId}": {
+      "schema": "UserActivity",
+      "description": "System viewpoints and interaction log files used to weight future recommendations"
+    }
+  }
+}

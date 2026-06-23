@@ -31,7 +31,7 @@ async function startServer() {
           nextSteps: [
             `Navigate to ${opportunity.sponsor}'s landing portal and review deadlines.`,
             'Formulate a dedicated cover letter or project outline showcasing matching skills.',
-            'Maintain progress checkmarks right here inside FutureLens.'
+            'Maintain progress checkmarks right here inside NexCope.'
           ]
         });
       }
@@ -39,7 +39,7 @@ async function startServer() {
       const ai = new GoogleGenAI({ apiKey });
 
       const prompt = `
-You are FutureLens AI, an elite career recommendation engineer, inspired by advanced recommendation platforms.
+You are NexCope AI, an elite career recommendation engineer, inspired by advanced recommendation platforms.
 Analyze the following Opportunity for a User whose profile is provided.
 
 OPPORTUNITY:
@@ -113,7 +113,7 @@ interface AIAnalysis {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[FutureLens] Server running on http://0.0.0.0:${PORT}`);
+    console.log(`[NexCope] Server running on http://0.0.0.0:${PORT}`);
   });
 }
 

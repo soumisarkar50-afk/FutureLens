@@ -1,6 +1,6 @@
 {
-  "name": "FutureLens",
-  "description": "An AI-powered Opportunity Discovery Platform that proactively surface scholarships, internships, certifications, and career opportunities personalized to your profile and goals.",
+  "name": "NexCope",
+  "description": "An AI-powered Opportunity Discovery Platform that proactively surface scholarships, internships, certifications, and career opportunities curated matching your profile and goals.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

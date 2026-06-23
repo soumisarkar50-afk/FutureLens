@@ -1,0 +1,174 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Global safety net - default deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- REUSABLE PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && (request.auth.token.email_verified == true);
+    }
+
+    // Helper to verify ID format and size
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Helper to determine if current user is an admin
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'soumisarkar50@gmail.com' ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true)
+      );
+    }
+
+    // Helper shortcut for requests
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- COLLECTION RULES & VALIDATORS ---
+
+    // 1. Users collection
+    match /users/{userId} {
+      // Helper validator for user profiles
+      function isValidUserProfile(data) {
+        return data.uid is string && data.uid.size() <= 128 &&
+               data.email is string && data.email.size() <= 200 &&
+               data.name is string && data.name.size() <= 200 &&
+               data.age is string && data.age.size() <= 10 &&
+               data.country is string && data.country.size() <= 100 &&
+               data.educationLevel in ['School', 'College', 'Professional'] &&
+               (!('collegeName' in data) || data.collegeName is string && data.collegeName.size() <= 200) &&
+               (!('currentRole' in data) || data.currentRole is string && data.currentRole.size() <= 200) &&
+               data.interests is list && data.interests.size() <= 50 &&
+               data.careerGoals is string && data.careerGoals.size() <= 1000 &&
+               data.dreamRole is string && data.dreamRole.size() <= 200 &&
+               data.dreamCompanies is list && data.dreamCompanies.size() <= 50 &&
+               data.onboarded is bool &&
+               (!('isAdmin' in data) || data.isAdmin is bool);
+      }
+
+      allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      // Admin list is required for metadata metrics aggregation
+      allow list: if isAdmin();
+
+      allow create: if isEmailVerified() && request.auth.uid == userId && 
+                       isValidId(userId) && isValidUserProfile(incoming()) &&
+                       // Prevent self-privilege escalation during initial signup
+                       (!('isAdmin' in incoming()) || incoming().isAdmin == false || request.auth.token.email == 'soumisarkar50@gmail.com');
+      
+      allow update: if isEmailVerified() && request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       // Lock original auth UID and email
+                       incoming().uid == existing().uid &&
+                       incoming().email == existing().email &&
+                       // Block privilege escalation
+                       (!incoming().diff(existing()).affectedKeys().hasAny(['isAdmin']) || incoming().isAdmin == existing().isAdmin);
+      
+      allow delete: if isAdmin();
+    }
+
+    // 2. Opportunities collection (system/admin curated cards)
+    match /opportunities/{oppId} {
+      function isValidOpportunity(data) {
+        return data.id is string && data.id.size() <= 128 &&
+               data.title is string && data.title.size() <= 300 &&
+               data.category is string && data.category.size() <= 100 &&
+               data.deadline is string && data.deadline.size() <= 50 &&
+               data.eligibility is string && data.eligibility.size() <= 1000 &&
+               data.summary is string && data.summary.size() <= 500 &&
+               data.description is string && data.description.size() <= 10000 &&
+               data.benefits is string && data.benefits.size() <= 5000 &&
+               data.sponsor is string && data.sponsor.size() <= 200 &&
+               data.officialLink is string && data.officialLink.size() <= 1000 &&
+               data.tags is list && data.tags.size() <= 30 &&
+               data.educationLevels is list && data.educationLevels.size() <= 10 &&
+               (!('createdAt' in data) || data.createdAt is int || data.createdAt is number);
+      }
+
+      allow read: if isSignedIn();
+      
+      allow create: if isAdmin() && isValidId(oppId) && isValidOpportunity(incoming());
+      allow update: if isAdmin() && isValidOpportunity(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // 3. Saved Opportunities (bookmarks)
+    match /saved_opportunities/{saveId} {
+      function isValidSave(data) {
+        return data.uid is string && data.uid.size() <= 128 &&
+               data.opportunityId is string && data.opportunityId.size() <= 128 &&
+               (data.timestamp is int || data.timestamp is number);
+      }
+
+      // Enforce secure list query boundaries on the server
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if isEmailVerified() && incoming().uid == request.auth.uid && 
+                       isValidId(saveId) && isValidSave(incoming()) &&
+                       exists(/databases/$(database)/documents/opportunities/$(incoming().opportunityId));
+      
+      allow delete: if isEmailVerified() && resource.data.uid == request.auth.uid;
+    }
+
+    // 4. Applications collection (momentum pipeline tracking)
+    match /applications/{appId} {
+      function isValidApplication(data) {
+        return data.uid is string && data.uid.size() <= 128 &&
+               data.opportunityId is string && data.opportunityId.size() <= 128 &&
+               data.status in ['applied', 'accepted', 'rejected', 'interviewing'] &&
+               (data.timestamp is int || data.timestamp is number);
+      }
+
+      // Enforce secure list query boundaries on the server
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if isEmailVerified() && incoming().uid == request.auth.uid &&
+                       isValidId(appId) && isValidApplication(incoming()) &&
+                       exists(/databases/$(database)/documents/opportunities/$(incoming().opportunityId));
+      
+      allow update: if isEmailVerified() && resource.data.uid == request.auth.uid &&
+                       incoming().uid == request.auth.uid &&
+                       incoming().opportunityId == resource.data.opportunityId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'timestamp']) &&
+                       isValidApplication(incoming());
+
+      allow delete: if isEmailVerified() && resource.data.uid == request.auth.uid;
+    }
+
+    // 5. Activity Logs (telemetry for Recommender systems weighting model)
+    match /activity_logs/{logId} {
+      function isValidActivity(data) {
+        return data.id is string && data.id.size() <= 256 &&
+               data.uid is string && data.uid.size() <= 128 &&
+               data.action in ['view', 'save', 'unsave', 'apply', 'ignore'] &&
+               data.opportunityId is string && data.opportunityId.size() <= 128 &&
+               (data.timestamp is int || data.timestamp is number);
+      }
+
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if isEmailVerified() && incoming().uid == request.auth.uid &&
+                       isValidId(logId) && isValidActivity(incoming());
+
+      // No updates or deletes allowed on telemetry streams under zero-trust guidelines
+      allow update, delete: if false;
+    }
+  }
+}
